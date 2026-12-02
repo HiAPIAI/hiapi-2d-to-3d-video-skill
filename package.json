@@ -1,6 +1,6 @@
 {
   "name": "hiapi-2d-to-3d-video-skill",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "HiAPI Animation Forge skill for asset-first 2D-to-3D planning, source-locked reconstruction, and gated generative rendering",
   "type": "module",
   "private": true,

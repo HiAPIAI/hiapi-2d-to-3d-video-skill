@@ -277,10 +277,10 @@ test("only the real-world start image enters the Kling image-to-video contract",
   await withTempMedia(async ({ source, realWorldStart }) => {
     const built = await buildRequest(parseArgs([...baseArgs(source, realWorldStart), "--preview"]));
     assert.equal(built.payload.model, "kling-3.0-omni/image-to-video");
-    assert.deepEqual(Object.keys(built.payload.input).sort(), ["duration", "image_urls", "prompt", "resolution", "sound"]);
+    assert.deepEqual(Object.keys(built.payload.input).sort(), ["audio", "duration", "image_urls", "prompt", "resolution"]);
     assert.equal(built.payload.input.duration, 5);
     assert.equal(built.payload.input.resolution, "720p");
-    assert.equal(built.payload.input.sound, false);
+    assert.equal(built.payload.input.audio, false);
     assert.equal(built.payload.input.image_urls.length, 1);
     assert.match(built.payload.input.image_urls[0], /^data:image\/png;base64,/);
     assert.equal(built.ratio, "16:9");
@@ -398,7 +398,7 @@ test("request validates action, media dimensions, audio, duration, resolution, a
   });
 });
 
-test("optional end frame produces two Kling images and 4K uses canonical spelling", async () => {
+test("optional end frame produces two Kling images and 4K uses lowercase API spelling", async () => {
   await withTempMedia(async ({ directory, source, realWorldStart }) => {
     const end = join(directory, "end.png");
     await writeFile(end, syntheticPng({ width: 640, height: 360, shade: 140 }));
@@ -412,8 +412,8 @@ test("optional end frame produces two Kling images and 4K uses canonical spellin
       "--preview",
     ]));
     assert.equal(built.payload.input.image_urls.length, 2);
-    assert.equal(built.payload.input.resolution, "4K");
-    assert.equal(built.payload.input.sound, true);
+    assert.equal(built.payload.input.resolution, "4k");
+    assert.equal(built.payload.input.audio, true);
     assert.match(built.prompt, /Image 2 is the approved photoreal ending anchor/);
   });
 });
@@ -463,21 +463,29 @@ test("redaction removes Kling input image values", () => {
   assert.equal(JSON.stringify(redacted).includes("secret"), false);
 });
 
-test("pricing chooses the most specific Kling sound policy", () => {
-  const payload = { model: MODEL, input: { duration: 8, resolution: "720p", sound: false } };
+test("pricing chooses the most specific Kling audio policy", () => {
+  const payload = { model: MODEL, input: { duration: 8, resolution: "720p", audio: false } };
   const live = pricing(0.2, [
     { rule: { resolution: { match: "720p" } }, pricing_type: "fixed", usd_value: 0.15 },
-    { rule: { resolution: { match: "720p" }, sound: { match: false } }, pricing_type: "fixed", usd_value: 0.1 },
+    { rule: { resolution: { match: "720p" }, audio: { match: false } }, pricing_type: "fixed", usd_value: 0.1 },
   ]);
   assert.equal(estimateCostUsd(live, payload), 0.8);
   assert.doesNotThrow(() => enforceBudget(0.8, 1));
   assert.throws(() => enforceBudget(0.8, 0.7), /exceeds/);
   assert.throws(
     () => estimateCostUsd(pricing(0.129, [
-      { rule: { resolution: { match: "4K" } }, pricing_type: "fixed", usd_value: 0.479 },
-    ]), { model: MODEL, input: { duration: 5, resolution: "4K", sound: true } }),
+      { rule: { resolution: { match: "4k" } }, pricing_type: "fixed", usd_value: 0.479 },
+    ]), { model: MODEL, input: { duration: 5, resolution: "4k", audio: true } }),
     /does not contain a sound-enabled policy/,
   );
+  const liveShape = pricing(0.1, [
+    { name: "720P · Sound Off", rule: { resolution: { match: "720p" } }, pricing_type: "fixed", usd_value: 0.108 },
+    { name: "720P · Sound On", rule: { audio: { match: true }, resolution: { match: "720p" } }, pricing_type: "fixed", usd_value: 0.144 },
+    { name: "4K · Sound On", rule: { audio: { match: true }, resolution: { match: "4k" } }, pricing_type: "fixed", usd_value: 0.54 },
+  ]);
+  assert.equal(estimateCostUsd(liveShape, { model: MODEL, input: { duration: 5, resolution: "720p", audio: true } }), 0.72);
+  assert.equal(estimateCostUsd(liveShape, { model: MODEL, input: { duration: 5, resolution: "720p", audio: false } }), 0.54);
+  assert.equal(estimateCostUsd(liveShape, { model: MODEL, input: { duration: 5, resolution: "4k", audio: true } }), 2.7);
 });
 
 test("approval token binds request, quote, account, expiry, and idempotency", () => {
@@ -513,6 +521,27 @@ test("preview is offline and prints only redacted Kling media", async () => {
   });
 });
 
+const SKILLS_MANIFEST = "https://raw.githubusercontent.com/HiAPIAI/hiapi-skills/main/skills.json";
+
+test("dry-run stops before pricing when the central policy requires a newer skill", async () => {
+  await withTempMedia(async ({ source, realWorldStart, envFile }) => {
+    const seen = [];
+    const policy = { skills: [{ id: "hiapi-2d-to-3d-video", version: "9.9.9", updatePolicy: { latestVersion: "9.9.9", minimumVersion: "9.9.9", updateCommand: "npx -y github:HiAPIAI/hiapi-2d-to-3d-video-skill -y", requiredNotice: "Too old." } }] };
+    await assert.rejects(
+      () => main([...baseArgs(source, realWorldStart), "--env-file", envFile, "--dry-run"], {
+        print: () => {},
+        env: {},
+        fetchImpl: async (url) => {
+          seen.push(String(url));
+          return jsonResponse(String(url) === SKILLS_MANIFEST ? policy : pricing(0.1));
+        },
+      }),
+      /Too old\.[\s\S]*required version: 9\.9\.9/,
+    );
+    assert.deepEqual(seen, [SKILLS_MANIFEST]);
+  });
+});
+
 test("dry-run reads Kling pricing but never creates a task", async () => {
   await withTempMedia(async ({ source, realWorldStart, envFile }) => {
     const seen = [];
@@ -524,7 +553,7 @@ test("dry-run reads Kling pricing but never creates a task", async () => {
         return jsonResponse(pricing(0.1));
       },
     });
-    assert.deepEqual(seen, ["https://api.hiapi.ai/api/pricing"]);
+    assert.deepEqual(seen, [SKILLS_MANIFEST, "https://api.hiapi.ai/api/pricing"]);
     const result = JSON.parse(output.at(-1));
     assert.equal(result.estimatedCostUsd, 0.5);
     assert.equal(result.promptCharacters, Array.from(result.payload.input.prompt).length);
@@ -582,7 +611,7 @@ test("price increase above approved Kling quote blocks task submission", async (
       }),
       /exceeds the approved quote/,
     );
-    assert.deepEqual(seen, ["https://api.hiapi.ai/api/pricing"]);
+    assert.deepEqual(seen, [SKILLS_MANIFEST, "https://api.hiapi.ai/api/pricing"]);
   });
 });
 
@@ -798,7 +827,7 @@ test("generated package records Kling contract, controls, hashes, and replay evi
   });
 });
 
-test("resumed task reports unknown audio when the task omits sound", async () => {
+test("resumed task reports unknown audio when the task omits audio", async () => {
   await withTempMedia(async ({ directory, envFile }) => {
     const output = [];
     await main([

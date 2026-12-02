@@ -26,7 +26,7 @@ Use exactly this request shape:
     "prompt": "...",
     "resolution": "720p",
     "duration": 5,
-    "sound": false
+    "audio": false
   }
 }
 ```
@@ -39,9 +39,9 @@ Contract rules:
 - If `--end-image-file` is present, require the same aspect ratio as the photoreal start image and put it in `input.image_urls[1]` as an optional photoreal final-composition anchor.
 - Accept only structurally valid local JPG, PNG, or WebP images, at most 20 MiB each, with both width and height at least 300 px.
 - Set `prompt` to the compiled action, camera, real-world subject mapping, physical world direction, and sound direction; reject it locally if it exceeds 2500 Unicode characters.
-- Set `resolution` to `720p`, `1080p`, or `4K`.
+- Set `resolution` to `720p`, `1080p`, or `4k` (lowercase; the API enum rejects `4K`).
 - Set integer `duration` from 3 through 15 seconds.
-- Set `sound` to a JSON boolean.
+- Set `audio` to a JSON boolean (the API renamed this field from `sound`; sending `sound` is rejected).
 - Do not send `aspect_ratio`; Kling derives framing from the start image.
 - Do not send the source video, source audio, video URL, web-search field, or a separate generated-audio field.
 
@@ -81,7 +81,7 @@ The checksum catches copying and drift errors. It is not a server signature or p
 
 Read `base_usd_value` and the most specific matching live policy. Apply only supported factors, normally duration, and fail closed on malformed or unknown pricing. `--max-cost-usd` and the token ceiling are client-side estimate guards, not server-enforced final-charge caps. Account ratios or server-side price changes may affect the final charge. Require explicit premium-resolution approval for `4K`.
 
-When `sound` is true, require a matching live pricing policy whose rule explicitly includes `sound`. Do not price an audio-enabled request from a generic or silent resolution tier. If no sound-specific policy exists for the chosen resolution, fail before approval or submission.
+When `audio` is true, require a matching live pricing policy whose rule explicitly includes `audio`. Do not price an audio-enabled request from a generic or silent resolution tier. If no sound-specific policy exists for the chosen resolution, fail before approval or submission.
 
 The 3D controls are prompt guidance. They change the request hash but are not deterministic engine parameters.
 
