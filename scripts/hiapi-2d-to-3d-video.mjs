@@ -94,7 +94,7 @@ const VIDEO_MIME_TYPES = new Map([
   [".mov", "video/quicktime"],
   [".webm", "video/webm"],
 ]);
-const SUPPORTED_RESOLUTIONS = new Map([["720p", "720p"], ["1080p", "1080p"], ["4k", "4K"]]);
+const SUPPORTED_RESOLUTIONS = new Map([["720p", "720p"], ["1080p", "1080p"], ["4k", "4k"]]);
 const SUCCESS_STATUSES = new Set(["success", "succeeded", "completed"]);
 const FAILURE_STATUSES = new Set(["fail", "failed", "error", "cancelled", "canceled"]);
 const RETRYABLE_STATUSES = new Set([409, 429, 503]);
@@ -798,7 +798,7 @@ export async function buildRequest(options, deps = {}) {
       prompt,
       duration: seconds,
       resolution,
-      sound: audioEnabled,
+      audio: audioEnabled,
       image_urls: inputImages.map((image) => image.url),
     },
   };
@@ -912,7 +912,7 @@ export function estimateCostUsd(pricingResponse, payload) {
   const policies = row.policies ?? [];
   if (!Array.isArray(policies)) throw new Error(`Live pricing for ${payload.model} has malformed policies.`);
   const matches = policies.filter((policy) => policyMatches(policy, payload.input));
-  if (payload.input.sound === true && !matches.some((policy) => Object.hasOwn(policy.rule || {}, "sound"))) {
+  if (payload.input.audio === true && !matches.some((policy) => Object.hasOwn(policy.rule || {}, "audio"))) {
     throw new Error(`Live pricing for ${payload.model} does not contain a sound-enabled policy for ${payload.input.resolution}; refusing to underestimate generated audio.`);
   }
   let unitPrice;
@@ -1178,7 +1178,7 @@ function unwrapTask(body, taskId) {
 export function assertTaskMatchesRequest(task, payload) {
   const taskModel = String(task.model || task.model_name || "").trim();
   if (!taskModel || taskModel.toLowerCase() !== payload.model.toLowerCase()) throw new Error("Returned task model does not match the approved request.");
-  const expectedFields = ["prompt", "duration", "resolution", "sound", "image_urls"]
+  const expectedFields = ["prompt", "duration", "resolution", "audio", "image_urls"]
     .filter((field) => Object.hasOwn(payload.input, field));
   if (!task.input || typeof task.input !== "object") return { modelMatched: true, inputEcho: "not-returned", comparedFields: [] };
   const comparedFields = [];
@@ -1544,7 +1544,7 @@ async function saveRecoveredPackage(options, task, recoveryBinding, deps = {}) {
     seconds: task.input?.duration || "unknown",
     resolution: task.input?.resolution || "unknown",
     ratio: "determined by remote input image",
-    audioEnabled: task.input?.sound ?? "unknown",
+    audioEnabled: task.input?.audio ?? task.input?.sound ?? "unknown",
     inputImageCount: Array.isArray(task.input?.image_urls) ? task.input.image_urls.length : "unknown",
     actionDescription: "",
     cameraDescription: "",
