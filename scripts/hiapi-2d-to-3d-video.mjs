@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkSkillUpdate } from "./reference-motion-transfer/lib/seedance-2-video.mjs";
 
 export const BASE_URL = "https://api.hiapi.ai";
 export const MODEL = "kling-3.0-omni/image-to-video";
@@ -1658,6 +1659,10 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const currentCredentialFingerprint = credentialFingerprint(config.apiKey);
   let approval = null;
   if (mode === "spend") approval = parseApprovalToken(options.approvalToken, "2d3d", hash, currentCredentialFingerprint, nowMs);
+  // Same central update policy as the reference-motion path: stop before a quote or spend on a retired version.
+  const update = await checkSkillUpdate({ fetchImpl: deps.fetchImpl || fetch, env: deps.env || process.env });
+  if (update.status === "required") throw new Error(update.message);
+  if (update.status === "available" && update.message) console.error(update.message);
   const pricing = await getPricing(deps);
   const estimatedCostUsd = estimateCostUsd(pricing, built.payload);
   enforceBudget(estimatedCostUsd, options.maxCostUsd);

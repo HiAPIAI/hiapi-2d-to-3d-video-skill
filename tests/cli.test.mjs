@@ -521,6 +521,27 @@ test("preview is offline and prints only redacted Kling media", async () => {
   });
 });
 
+const SKILLS_MANIFEST = "https://raw.githubusercontent.com/HiAPIAI/hiapi-skills/main/skills.json";
+
+test("dry-run stops before pricing when the central policy requires a newer skill", async () => {
+  await withTempMedia(async ({ source, realWorldStart, envFile }) => {
+    const seen = [];
+    const policy = { skills: [{ id: "hiapi-2d-to-3d-video", version: "9.9.9", updatePolicy: { latestVersion: "9.9.9", minimumVersion: "9.9.9", updateCommand: "npx -y github:HiAPIAI/hiapi-2d-to-3d-video-skill -y", requiredNotice: "Too old." } }] };
+    await assert.rejects(
+      () => main([...baseArgs(source, realWorldStart), "--env-file", envFile, "--dry-run"], {
+        print: () => {},
+        env: {},
+        fetchImpl: async (url) => {
+          seen.push(String(url));
+          return jsonResponse(String(url) === SKILLS_MANIFEST ? policy : pricing(0.1));
+        },
+      }),
+      /Too old\.[\s\S]*required version: 9\.9\.9/,
+    );
+    assert.deepEqual(seen, [SKILLS_MANIFEST]);
+  });
+});
+
 test("dry-run reads Kling pricing but never creates a task", async () => {
   await withTempMedia(async ({ source, realWorldStart, envFile }) => {
     const seen = [];
@@ -532,7 +553,7 @@ test("dry-run reads Kling pricing but never creates a task", async () => {
         return jsonResponse(pricing(0.1));
       },
     });
-    assert.deepEqual(seen, ["https://api.hiapi.ai/api/pricing"]);
+    assert.deepEqual(seen, [SKILLS_MANIFEST, "https://api.hiapi.ai/api/pricing"]);
     const result = JSON.parse(output.at(-1));
     assert.equal(result.estimatedCostUsd, 0.5);
     assert.equal(result.promptCharacters, Array.from(result.payload.input.prompt).length);
@@ -590,7 +611,7 @@ test("price increase above approved Kling quote blocks task submission", async (
       }),
       /exceeds the approved quote/,
     );
-    assert.deepEqual(seen, ["https://api.hiapi.ai/api/pricing"]);
+    assert.deepEqual(seen, [SKILLS_MANIFEST, "https://api.hiapi.ai/api/pricing"]);
   });
 });
 
