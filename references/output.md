@@ -52,7 +52,7 @@ The comparison source is the written brief plus the approved photoreal start ima
 11. Reject any animation return: visible line art, flat fills, cel shading, cartoon proportions, toy/plastic materials, paper texture, source-frame borders, player UI, cursor, captions, watermark, split screen, or unintended text.
 12. Inspect anatomy, faces, hands, feet, limb count, ground contact, collisions, flicker, texture boiling, subject merging, prop loss, and late-frame drift.
 13. If an end image was supplied, verify that the final composition is approached coherently without a visible flat-image snap or style change.
-14. When `sound` is true, verify synchronization and confirm the output does not reproduce unapproved source music, dialogue, or voices.
+14. When `audio` is true, verify synchronization and confirm the output does not reproduce unapproved source music, dialogue, or voices.
 
 Record the affected time range and one primary defect. A failed review does not authorize another paid task.
 
